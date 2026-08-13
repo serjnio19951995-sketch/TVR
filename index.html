@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<link rel="manifest" href="manifest.webmanifest">
+<title>ТВР — Температура та вологість</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#111827;background:#f3f4f6}
+*{box-sizing:border-box}body{margin:0}.app{max-width:720px;margin:auto;padding:16px 12px 32px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+h1{font-size:24px;margin:0}.sub{color:#6b7280;font-size:13px}
+button{border:0;border-radius:12px;padding:11px 14px;font-weight:700;cursor:pointer}
+.primary{background:#111827;color:white}.secondary{background:white;border:1px solid #d1d5db}
+.card{background:white;border-radius:16px;padding:14px;margin:10px 0;box-shadow:0 2px 10px #0000000b}
+h2{font-size:17px;margin:0 0 10px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{font-size:12px;color:#6b7280;display:block;margin-bottom:4px}
+input{width:100%;padding:10px;border:1px solid #d1d5db;border-radius:10px;font-size:16px}
+.sectors{display:grid;grid-template-columns:1fr;gap:8px}.sector{background:#f9fafb;border-radius:12px;padding:10px}
+.value{font-size:20px;font-weight:800}.muted{color:#6b7280;font-size:12px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+@media(min-width:600px){.sectors{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><div><h1>ТВР</h1><div class="sub">Температура • Вологість • 22 датчики</div></div><button class="secondary" id="theme">🌙</button></header>
+<div class="card">
+<h2>Датчики</h2>
+<div id="sensors"></div>
+<div class="actions"><button class="primary" id="calc">Порахувати середні</button><button class="secondary" id="clear">Очистити</button><button class="secondary" id="share">Поділитися</button></div>
+</div>
+<div class="card"><h2>Середні по секторах</h2><div class="sectors" id="results"></div></div>
+</div>
+<script>
+const sensors=document.getElementById('sensors'), results=document.getElementById('results');
+const saved=JSON.parse(localStorage.getItem('tvr')||'{}');
+for(let i=1;i<=22;i++){
+  const row=document.createElement('div'); row.className='grid'; row.style.marginBottom='8px';
+  row.innerHTML=`<div><label>Датчик ${i} — °C</label><input inputmode="decimal" data-t="${i}" value="${saved[i]?.t??''}" placeholder="Температура"></div>
+  <div><label>Датчик ${i} — %</label><input inputmode="decimal" data-h="${i}" value="${saved[i]?.h??''}" placeholder="Вологість"></div>`;
+  sensors.appendChild(row);
+}
+function nums(kind,a,b){
+ let x=[]; for(let i=a;i<=b;i++){let v=parseFloat(document.querySelector(`[data-${kind}="${i}"]`).value);if(Number.isFinite(v))x.push(v)}
+ return x;
+}
+function avg(a){return a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):'—'}
+function calculate(){
+ const sectors=[['Сектор 1','1–8'],['Сектор 2','8–14'],['Сектор 3','14–22']];
+ results.innerHTML='';
+ [[1,8],[8,14],[14,22]].forEach((r,i)=>{
+   results.innerHTML+=`<div class="sector"><b>${sectors[i][0]}</b><div class="muted">датчики ${sectors[i][1]}</div><div class="value">${avg(nums('t',r[0],r[1]))} °C</div><div class="value">${avg(nums('h',r[0],r[1]))} %</div></div>`;
+ });
+ const data={}; for(let i=1;i<=22;i++)data[i]={t:document.querySelector(`[data-t="${i}"]`).value,h:document.querySelector(`[data-h="${i}"]`).value};
+ localStorage.setItem('tvr',JSON.stringify(data));
+}
+document.getElementById('calc').onclick=calculate;
+document.getElementById('clear').onclick=()=>{localStorage.removeItem('tvr');document.querySelectorAll('input').forEach(x=>x.value='');results.innerHTML='';};
+document.getElementById('share').onclick=async()=>{calculate();let text='ТВР — середні значення\\n'+[...results.querySelectorAll('.sector')].map(x=>x.innerText).join('\\n\\n'); if(navigator.share)await navigator.share({title:'ТВР',text});else alert(text)};
+document.getElementById('theme').onclick=()=>{document.body.style.background=document.body.style.background==='rgb(17, 24, 39)'?'#f3f4f6':'#111827';document.body.style.color=document.body.style.color==='white'?'#111827':'white'};
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+calculate();
+</script>
+</body></html>
